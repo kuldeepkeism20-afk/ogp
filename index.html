@@ -83,22 +83,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, CloudUpload,
-  Copy, Heart, ImagePlus, Music3, Pencil, Plus, RotateCcw, Sparkles,
-  VolumeX, X,
+  ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight,
+  Copy, Heart, Music3, RotateCcw, Sparkles, VolumeX, X,
 } from 'lucide-react';
 
 const starterStory = {
   name: 'Bulú',
   greeting: 'Bulú gi bird day 🐱',
-  intro: 'Somewhere between the moon and the quiet little stars, a tiny world has been waiting just for you.',
-  wishMessage: 'Today, the whole sky is making a little room to celebrate the way you make the world brighter.',
-  letter: 'I hope this next year gives back a little of the warmth, laughter, and softness you give to everyone around you. You deserve all the lovely things that find their way to you. Happy birthday, my favorite human.',
-  finalMessage: 'Every little road in this world leads back to you. I’m so glad you’re here.',
+  intro: 'Alright, i'm going to get a lil cheesy for 2 mins, so bear with me',
+  wishMessage: 'More than anything, i just hope you get spend this year doing whatever makes you the happiest, and to get surrounded by people who appreciate your esistence',
+  letter: 'Happy birthday to my favorite notification throughout the day isn't it krazy how close we've gotten in such a short span of time, well well i'm glad that we crossed paths. wishing you all the happyness, laughters and joy in the world.',
+  finalMessage: '. congratulations to us as we are raising a non-existent yet loved baby named ciel.',
   memories: [
-    { title: 'The almost-too-late night', text: 'One more story turned into a whole night of talking. I would happily do it again.' },
-    { title: 'Our very serious plan', text: 'We had a plan, a backup plan, and absolutely no idea what we were doing. Perfect.' },
-    { title: 'The small, perfect bit', text: 'That ordinary afternoon that somehow became one of my favorite memories.' },
+    { title: 'The call', text: 'we interlinked and spoke the same exact thing rightafter the call was disconnected' },
+    { title: 'The day before', text: 'we dozed off fot a while and woke up at the same exact minute that too being in the chat' },
+    { title: 'The prank call', text: 'the moment i realized after you called and said da indra [problem taare, yang lao] all that to rush me up' },
   ],
   photos: [
     { src: 'image/WhatsApp%20Image%202026-11-29%20at%208.21.15%20PM.jpeg', caption: 'Ahambei fajaba foto ama', description: '.' },
@@ -164,61 +163,13 @@ function getStartingStory() {
   try {
     const shared = new URLSearchParams(window.location.search).get('story');
     if (shared) return { ...starterStory, ...migrateStarterPhotos(JSON.parse(decodeURIComponent(escape(atob(shared.replace(/-/g, '+').replace(/_/g, '/')))))) };
-  } catch { /* A damaged share link should still open the editable starter story. */ }
-  try {
-    const saved = JSON.parse(localStorage.getItem('birthday-story-v1'));
-    if (saved) return { ...starterStory, ...migrateStarterPhotos(saved) };
-  } catch { /* Storage can be unavailable in private browsing. */ }
+  } catch { /* A damaged share link should still open the starter story. */ }
   return starterStory;
 }
 
-function openStoryDatabase() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('birthday-world', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('stories');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function loadSavedStory() {
-  try {
-    if (!window.indexedDB) throw new Error('IndexedDB unavailable');
-    const database = await openStoryDatabase();
-    const value = await new Promise((resolve, reject) => {
-      const request = database.transaction('stories', 'readonly').objectStore('stories').get('active');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    database.close();
-    return value ? migrateStarterPhotos(value) : value;
-  } catch {
-    try { return JSON.parse(localStorage.getItem('birthday-story-v1')); } catch { return null; }
-  }
-}
-
-async function saveStory(story) {
-  try {
-    if (!window.indexedDB) throw new Error('IndexedDB unavailable');
-    const database = await openStoryDatabase();
-    await new Promise((resolve, reject) => {
-      const transaction = database.transaction('stories', 'readwrite');
-      transaction.objectStore('stories').put(story, 'active');
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
-    database.close();
-  } catch {
-    try { localStorage.setItem('birthday-story-v1', JSON.stringify(story)); } catch { /* Storage can be unavailable or full. */ }
-  }
-}
-
 function App() {
-  const [story, setStory] = useState(getStartingStory);
-  const [storyReady, setStoryReady] = useState(false);
+  const [story] = useState(getStartingStory);
   const [stage, setStage] = useState(0);
-  const [editorOpen, setEditorOpen] = useState(false);
   const [wishMade, setWishMade] = useState(false);
   const [wishStarted, setWishStarted] = useState(false);
   const [wishHeld, setWishHeld] = useState(false);
@@ -234,24 +185,9 @@ function App() {
   const holdTimer = useRef(null);
   const celebrationTimer = useRef(null);
   const audioContext = useRef(null);
-  const fileInput = useRef(null);
   const chapter = chapters[stage];
   const activeQuizIndex = story.quiz.length ? quizIndex % story.quiz.length : 0;
   const activeMemoryIndex = story.memories.length ? memoryIndex % story.memories.length : 0;
-
-  useEffect(() => {
-    let active = true;
-    loadSavedStory().then((savedStory) => {
-      if (!active) return;
-      if (!new URLSearchParams(window.location.search).has('story') && savedStory) setStory({ ...starterStory, ...savedStory });
-      setStoryReady(true);
-    });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (storyReady) saveStory(story);
-  }, [story, storyReady]);
 
   useEffect(() => {
     if (sound && stage > 0) playChime();
@@ -316,28 +252,6 @@ function App() {
     if (stage === 1 || stage === 6) goTo(stage + 1);
   }
 
-  function updateStory(key, value) { setStory((current) => ({ ...current, [key]: value })); }
-
-  async function addPhotos(files) {
-    const newPhotos = await Promise.all([...files].map((file) => new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const image = new Image();
-        image.onload = () => {
-          const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(image.width * scale);
-          canvas.height = Math.round(image.height * scale);
-          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-          resolve({ src: canvas.toDataURL('image/jpeg', 0.78), caption: file.name.replace(/\.[^.]+$/, ''), description: 'A moment worth keeping.' });
-        };
-        image.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    })));
-    updateStory('photos', [...story.photos, ...newPhotos]);
-  }
-
   function notify(message) {
     setToast(message);
     setTimeout(() => setToast(''), 2400);
@@ -358,18 +272,6 @@ function App() {
     }
   }
 
-  function updateMemory(memoryIndex, key, value) {
-    updateStory('memories', story.memories.map((memory, index) => index === memoryIndex ? { ...memory, [key]: value } : memory));
-  }
-
-  function updatePhoto(photoIndex, key, value) {
-    updateStory('photos', story.photos.map((photo, index) => index === photoIndex ? { ...photo, [key]: value } : photo));
-  }
-
-  function updateQuiz(quizIndex, key, value) {
-    updateStory('quiz', story.quiz.map((question, index) => index === quizIndex ? { ...question, [key]: value } : question));
-  }
-
   const button = (label, action, kind = 'quiet', extra = null) => (
     <button className={`button button-${kind}`} onClick={action} type="button">{extra}{label}</button>
   );
@@ -388,7 +290,6 @@ function App() {
         <div className="chapter-status"><span className="status-dot" />{stage === 0 ? 'A private little quest' : `Moment ${stage} of 9`}</div>
         <div className="top-actions">
           <button className="icon-button" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} title={sound ? 'Sound on' : 'Sound off'} onClick={() => setSound(!sound)}>{sound ? <Music3 size={17} /> : <VolumeX size={17} />}</button>
-          <button className="icon-button edit-trigger" aria-label="Personalize this story" title="Personalize" onClick={() => setEditorOpen(true)}><Pencil size={16} /></button>
         </div>
       </header>
 
@@ -448,7 +349,7 @@ function App() {
               <div className="answer-list">{(story.quiz[activeQuizIndex]?.options || []).map((option, index) => <button key={`${activeQuizIndex}-${index}`} className={`answer-option ${quizAnswer === index ? 'answer-selected' : ''}`} onClick={() => setQuizAnswer(index)}>{option}<span>{quizAnswer === index ? <Check size={16} /> : <span className="answer-dot" />}</span></button>)}</div>
               <AnimatePresence>{quizAnswer !== null && <motion.div className="answer-reveal" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{story.quiz[activeQuizIndex]?.response}</motion.div>}</AnimatePresence>
               <div className="quiz-controls"><button className="text-button" onClick={() => { setQuizIndex(Math.max(0, activeQuizIndex - 1)); setQuizAnswer(null); }} disabled={activeQuizIndex === 0}><ChevronLeft size={15} /> Previous</button><button className="text-button" onClick={() => { setQuizIndex((activeQuizIndex + 1) % story.quiz.length); setQuizAnswer(null); }}>Next question <ChevronRight size={15} /></button></div>
-            </div> : <p className="story-copy">The questions are taking a little nap. Add your own in the editor.</p>}
+            </div> : <p className="story-copy">The questions are taking a little nap.</p>}
             <div className="screen-actions">{button('Keep going', () => goTo(4), 'primary', <ArrowRight size={16} />)}</div>
           </>}
 
@@ -469,12 +370,12 @@ function App() {
               <div className="memory-index">LITTLE THING <span>{String(activeMemoryIndex + 1).padStart(2, '0')} / {String(story.memories.length).padStart(2, '0')}</span></div>
               <AnimatePresence mode="wait"><motion.article className="memory-entry" key={activeMemoryIndex} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.28 }}><span className="memory-mark">“</span><h2>{story.memories[activeMemoryIndex]?.title}</h2><p>{story.memories[activeMemoryIndex]?.text}</p></motion.article></AnimatePresence>
               <div className="memory-controls"><button className="icon-button" title="Previous memory" aria-label="Previous memory" onClick={() => setMemoryIndex((activeMemoryIndex - 1 + story.memories.length) % story.memories.length)}><ChevronLeft size={17} /></button><div className="memory-dots">{story.memories.map((memory, index) => <button key={index} aria-label={`Memory ${index + 1}`} className={index === activeMemoryIndex ? 'dot-active' : ''} onClick={() => setMemoryIndex(index)} />)}</div><button className="icon-button" title="Next memory" aria-label="Next memory" onClick={() => setMemoryIndex((activeMemoryIndex + 1) % story.memories.length)}><ChevronRight size={17} /></button></div>
-            </div> : <p className="story-copy">Your favorite little moments will live here. Add a few in the editor.</p>}
+            </div> : <p className="story-copy">Your favorite little moments will live here.</p>}
             <div className="screen-actions">{button('See what we kept', () => goTo(7), 'primary', <ArrowRight size={16} />)}</div>
           </>}
 
           {stage === 7 && <>
-            {story.photos.length > 0 ? <div className="gallery-grid">{story.photos.map((photo, index) => <button className={`photo-tile photo-${index % 3}`} key={`${photo.caption}-${index}`} onClick={() => setPhotoIndex(index)} aria-label={`Open photo: ${photo.caption}`}><img src={photo.src || undefined} alt={photo.caption} /><span className="photo-fallback">✧</span><span className="photo-caption"><b>{photo.caption}</b><small>{photo.description}</small></span></button>)}</div> : <button className="empty-gallery" onClick={() => setEditorOpen(true)}><ImagePlus size={27} /><span>A few favorite photographs belong here.</span><small>Add photos</small></button>}
+            {story.photos.length > 0 ? <div className="gallery-grid">{story.photos.map((photo, index) => <button className={`photo-tile photo-${index % 3}`} key={`${photo.caption}-${index}`} onClick={() => setPhotoIndex(index)} aria-label={`Open photo: ${photo.caption}`}><img src={photo.src || undefined} alt={photo.caption} /><span className="photo-fallback">✧</span><span className="photo-caption"><b>{photo.caption}</b><small>{photo.description}</small></span></button>)}</div> : <div className="empty-gallery"><span>A few favorite photographs belong here.</span></div>}
             <p className="small-note">Little snapshots, safe in our pocket of the sky.</p>
             <div className="screen-actions">{button('One last note', () => goTo(8), 'primary', <ArrowRight size={16} />)}</div>
           </>}
@@ -500,36 +401,13 @@ function App() {
 
       <AnimatePresence>{toast && <motion.div className="toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}>{toast}</motion.div>}</AnimatePresence>
 
-      <AnimatePresence>{editorOpen && <Editor story={story} setStory={setStory} onClose={() => setEditorOpen(false)} onPreview={() => { setEditorOpen(false); goTo(0); }} onShare={shareStory} addPhotos={addPhotos} fileInput={fileInput} updateMemory={updateMemory} updatePhoto={updatePhoto} updateQuiz={updateQuiz} />}</AnimatePresence>
-
       <AnimatePresence>{photoIndex !== null && story.photos[photoIndex] && <motion.div className="lightbox" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPhotoIndex(null)}><button className="icon-button lightbox-close" aria-label="Close photo" onClick={() => setPhotoIndex(null)}><X size={20} /></button><button className="lightbox-arrow lightbox-prev" aria-label="Previous photo" onClick={(event) => { event.stopPropagation(); setPhotoIndex((photoIndex - 1 + story.photos.length) % story.photos.length); }}><ChevronLeft /></button><motion.figure className="lightbox-figure" key={photoIndex} initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} onClick={(event) => event.stopPropagation()}><img src={story.photos[photoIndex].src || undefined} alt={story.photos[photoIndex].caption} /><figcaption><b>{story.photos[photoIndex].caption}</b><span>{story.photos[photoIndex].description}</span></figcaption></motion.figure><button className="lightbox-arrow lightbox-next" aria-label="Next photo" onClick={(event) => { event.stopPropagation(); setPhotoIndex((photoIndex + 1) % story.photos.length); }}><ChevronRight /></button></motion.div>}</AnimatePresence>
-      <input ref={fileInput} className="visually-hidden" type="file" accept="image/*" multiple onChange={(event) => { if (event.target.files?.length) addPhotos(event.target.files); event.target.value = ''; }} />
     </main>
   );
 }
 
 function Confetti() {
   return <div className="confetti" aria-hidden="true">{Array.from({ length: 28 }, (_, index) => <i key={index} style={{ left: `${(index * 47 + 3) % 100}%`, '--i': index, '--hue': `${(index * 39 + 15) % 360}`, '--drift': `${(index - 13) * 2}px`, '--duration': `${2.2 + (index % 7) * 0.22}s` }} />)}</div>;
-}
-
-function Editor({ story, setStory, onClose, onPreview, onShare, addPhotos, fileInput, updateMemory, updatePhoto, updateQuiz }) {
-  const [tab, setTab] = useState('story');
-  const change = (key, value) => setStory((current) => ({ ...current, [key]: value }));
-  const field = (label, key, multiline = false) => <label className="editor-field"><span>{label}</span>{multiline ? <textarea value={story[key]} onChange={(event) => change(key, event.target.value)} rows="3" /> : <input value={story[key]} onChange={(event) => change(key, event.target.value)} />}</label>;
-
-  return <motion.div className="editor-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <motion.aside className="editor-panel" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 280 }}>
-      <div className="editor-head"><div><span className="editor-kicker">YOUR LITTLE WORLD</span><h2>Make it yours</h2></div><button className="icon-button" aria-label="Close editor" onClick={onClose}><X size={19} /></button></div>
-      <div className="editor-tabs" role="tablist">{[['story', 'Story'], ['memories', 'Memories'], ['photos', 'Photos'], ['quiz', 'Questions']].map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'tab-active' : ''} onClick={() => setTab(key)}>{label}</button>)}</div>
-      <div className="editor-body">
-        {tab === 'story' && <div className="editor-section"><p className="editor-hint">Every word here stays yours. Changes save as you go.</p>{field('Recipient name', 'name')}{field('Opening greeting', 'greeting')}{field('Quest introduction', 'intro', true)}{field('Birthday wish', 'wishMessage', true)}{field('Birthday letter', 'letter', true)}{field('Final message', 'finalMessage', true)}<div className="editor-share"><button className="button button-soft" onClick={onShare}><Copy size={15} /> Copy share link</button><small>Your writing travels with the link; uploaded photos stay on this device.</small></div></div>}
-        {tab === 'memories' && <div className="editor-section"><p className="editor-hint">Keep the details that make the story feel like yours.</p>{story.memories.map((memory, index) => <div className="edit-item" key={index}><div className="edit-item-top"><span>Memory {String(index + 1).padStart(2, '0')}</span><button className="remove-button" aria-label={`Remove memory ${index + 1}`} onClick={() => change('memories', story.memories.filter((_, itemIndex) => itemIndex !== index))}><X size={15} /></button></div><input value={memory.title} aria-label="Memory title" onChange={(event) => updateMemory(index, 'title', event.target.value)} /><textarea value={memory.text} aria-label="Memory description" rows="3" onChange={(event) => updateMemory(index, 'text', event.target.value)} /></div>)}<button className="add-button" onClick={() => change('memories', [...story.memories, { title: 'A little moment', text: 'A detail worth keeping close.' }])}><Plus size={16} /> Add a memory</button></div>}
-        {tab === 'photos' && <div className="editor-section"><p className="editor-hint">Add personal photographs, then give each one its own little caption.</p><button className="upload-zone" onClick={() => fileInput.current?.click()}><CloudUpload size={23} /><b>Add photographs</b><span>JPG, PNG, or another image format</span></button>{story.photos.map((photo, index) => <div className="edit-photo" key={index}><img src={photo.src || undefined} alt="" /><div className="edit-photo-fields"><input aria-label="Photo caption" value={photo.caption} onChange={(event) => updatePhoto(index, 'caption', event.target.value)} /><input aria-label="Photo description" value={photo.description} onChange={(event) => updatePhoto(index, 'description', event.target.value)} /></div><button className="remove-button" aria-label={`Remove photo ${index + 1}`} onClick={() => change('photos', story.photos.filter((_, itemIndex) => itemIndex !== index))}><X size={15} /></button></div>)}</div>}
-        {tab === 'quiz' && <div className="editor-section"><p className="editor-hint">Write the questions, choices, and little reveal after each answer.</p>{story.quiz.map((item, index) => <div className="edit-item" key={index}><div className="edit-item-top"><span>Question {String(index + 1).padStart(2, '0')}</span><button className="remove-button" aria-label={`Remove question ${index + 1}`} onClick={() => change('quiz', story.quiz.filter((_, itemIndex) => itemIndex !== index))}><X size={15} /></button></div><input value={item.question} aria-label="Question" onChange={(event) => updateQuiz(index, 'question', event.target.value)} /><textarea value={item.options.join('\n')} aria-label="Answers, one per line" rows="3" onChange={(event) => updateQuiz(index, 'options', event.target.value.split('\n').slice(0, 5))} /><textarea value={item.response} aria-label="Revealed response" rows="3" onChange={(event) => updateQuiz(index, 'response', event.target.value)} /><small className="field-caption">One answer option per line</small></div>)}<button className="add-button" onClick={() => change('quiz', [...story.quiz, { question: 'What makes you smile?', options: ['A little adventure', 'A long conversation'], response: 'I love being there for all of it.' }])}><Plus size={16} /> Add a question</button></div>}
-      </div>
-      <div className="editor-footer"><button className="button button-quiet" onClick={onClose}>Done</button><button className="button button-primary" onClick={onPreview}><Sparkles size={15} /> Preview story</button></div>
-    </motion.aside>
-  </motion.div>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);
